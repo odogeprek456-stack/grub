@@ -34,6 +34,14 @@ jobs:
         run: |
           set -e
           echo "Isi repo:"; ls -la
+          # Kalau proyek di-upload masih dalam bentuk .zip, ekstrak dulu
+          if ! find . -name settings.gradle -not -path "./.git/*" | grep -q .; then
+            for z in *.zip; do
+              [ -f "$z" ] || continue
+              echo "Ekstrak $z ..."
+              unzip -oq "$z" -d _src
+            done
+          fi
           SETTINGS=$(find . -name settings.gradle -not -path "*/build/*" | head -1)
           if [ -z "$SETTINGS" ]; then
             echo "settings.gradle nggak ketemu! Cek apakah semua file proyek udah ke-upload."
