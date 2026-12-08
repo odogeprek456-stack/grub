@@ -15,23 +15,40 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      # Runner ubuntu-latest SUDAH punya Android SDK bawaan di $ANDROID_HOME.
-      # Jadi nggak perlu download cmdline-tools dari dl.google.com (sumber error 404).
+      # Pakai Android SDK bawaan runner (nggak download dari dl.google.com)
       - name: Siapkan Android SDK bawaan runner
         run: |
           set -e
-          echo "ANDROID_HOME=$ANDROID_HOME"
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
+      # Gradle dipasang langsung, jadi nggak butuh file gradlew / gradle-wrapper.jar
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      # Cari folder proyek otomatis (biar aman kalau file ke-upload di dalam subfolder)
+      - name: Cari folder proyek
+        run: |
+          set -e
+          echo "Isi repo:"; ls -la
+          SETTINGS=$(find . -name settings.gradle -not -path "*/build/*" | head -1)
+          if [ -z "$SETTINGS" ]; then
+            echo "settings.gradle nggak ketemu! Cek apakah semua file proyek udah ke-upload."
+            exit 1
+          fi
+          PROJ_DIR=$(dirname "$SETTINGS")
+          echo "Folder proyek: $PROJ_DIR"
+          echo "PROJ_DIR=$PROJ_DIR" >> "$GITHUB_ENV"
+
       - name: Build debug APK
         run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          cd "$PROJ_DIR"
+          gradle assembleDebug --no-daemon --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
           name: OpuSCrafter-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: "**/app/build/outputs/apk/debug/*.apk"
