@@ -7,8 +7,6 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    env:
-      ANDROID_SDK_ROOT: ${{ github.workspace }}/android-sdk
     steps:
       - uses: actions/checkout@v4
 
@@ -17,30 +15,21 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      # android-actions/setup-android@v3 sering gagal (sdkmanager bawaannya usang),
-      # jadi SDK diinstal manual langsung dari Google -- lebih stabil.
-      - name: Install Android SDK command-line tools
+      # Runner ubuntu-latest SUDAH punya Android SDK bawaan di $ANDROID_HOME.
+      # Jadi nggak perlu download cmdline-tools dari dl.google.com (sumber error 404).
+      - name: Siapkan Android SDK bawaan runner
         run: |
           set -e
-          mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
-          cd "$ANDROID_SDK_ROOT/cmdline-tools"
-          curl -fsSL -o cmdline-tools.zip \
-            https://dl.google.com/android/repo/commandlinetools-linux-11076708_latest.zip
-          unzip -q cmdline-tools.zip
-          rm cmdline-tools.zip
-          mv cmdline-tools latest
-
-      - name: Install SDK packages (platform-tools, platform, build-tools)
-        run: |
-          set -e
-          SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Build debug APK
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
